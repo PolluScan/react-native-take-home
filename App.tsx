@@ -1,119 +1,131 @@
-import React, { useState, useEffect } from 'react';
-import { StatusBar } from 'expo-status-bar';
-import { Text, View, TextInput, TouchableOpacity, ScrollView, FlatList } from 'react-native'; 
-import { AppState, User } from './src/types';
-import { appStyles } from './src/styles/app';
-import UserListItem from './src/components/UserListItem';
-
-let globalCounter = 0;
+import React, { useState, useEffect, useCallback, useMemo } from "react";
+import { StatusBar } from "expo-status-bar";
+import {
+  Text,
+  View,
+  TextInput,
+  TouchableOpacity,
+  ScrollView,
+  FlatList,
+} from "react-native";
+import { AppState, User } from "./src/types";
+import { appStyles } from "./src/styles/app";
+import UserListItem from "./src/components/UserListItem";
 
 export default function App() {
-  
-  const [data, setData] = useState<AppState>({
-    name: '',
-    email: '',
+  const [appState, setAppState] = useState<AppState>({
+    name: "",
+    email: "",
     users: [],
     count: 0,
-    isLoading: false
+    isLoading: false,
   });
-  
-  const [email, setEmail] = useState('');
+
+  const [email, setEmail] = useState("");
   const [addButtonClickCount, setAddButtonClickCount] = useState(0);
+  const [globalCounter, setGlobalCounter] = useState(0);
 
-  console.log('Component rendering');
-  console.log('Current data:', data);
+  console.log("Component rendering");
+  console.log("Current data:", appState);
 
 
-  const handlePress = () => {
-    console.log('Button pressed');
+const handlePress = useCallback(() => {
+    console.log("Button pressed");
+    
+    setAppState((prev) => ({ ...prev, count: prev.count + 1 }));
+    setGlobalCounter((prev) => prev + 1);
 
-    setData(prev => ({ ...prev, count: prev.count + 1 }));
-
-    globalCounter++;
-
-  
     setTimeout(() => {
-
-      setData(prev => ({ ...prev, name: 'Updated' }));
-
+      setAppState((prev) => ({ ...prev, name: "Updated" }));
     }, 100);
-  };
-
-
-  const calculateTotal = () => {
-    console.log('doing something');
-    let result = 0;
-    for(let i = 0; i < 10000; i++) {
-      result += i;
-    }
-    return result;
-  };
-
-  useEffect(() => {
-    console.log('Effect running');
-    fetchData();
-  });
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      console.log('Interval running');
-
-      setData(prev => ({ ...prev, count: prev.count + 1 }));
-    }, 1000);
   }, []);
 
-  const fetchData = async () => {
-    console.log('Fetching data...');
 
-    setData(prev => ({ ...prev, isLoading: true }));
+// FIX: Add cleanup to the interval subscription
+  useEffect(() => {
+    const interval = setInterval(() => {
+      console.log("Interval running");
+
+      setAppState((prev) => ({ ...prev, count: prev.count + 1 }));
+    }, 1000);
+    
+    // FIX: Cleanup function required for setInterval
+    return () => clearInterval(interval); 
+  }, []);
+
+  // using useCallback to memoize fetchData function
+  const fetchData = useCallback(async () => {
+    console.log("Fetching data...");
+
+    setAppState((prev) => ({ ...prev, isLoading: true }));
 
     try {
       // Simulating API call
-      await new Promise(resolve => setTimeout(resolve, 2000));
+      await new Promise((resolve) => setTimeout(resolve, 2000));
 
-      const newUser = { id: Math.random(), name: 'User ' + Math.random() }; 
-      setData(prev => ({ ...prev, users: [...prev.users, newUser], isLoading: false, }));
-
-    } catch(e: any) {
+      const newUser = { id: Math.random(), name: "User " + Math.random() };
+      setAppState((prev) => ({
+        ...prev,
+        users: [...prev.users, newUser],
+        isLoading: false,
+      }));
+    } catch (e: any) {
       console.log(e);
     }
+  }, [appState.users.length]);
+  
 
-  };
-
-  const updateInput = (value: string) => {
-    console.log('Input changed:', value);
+  // we removed fetchData from here to avoid recreating on each render and user input
+  const updateInput = useCallback((value: string) => {
+    console.log("Input changed:", value);
     setEmail(value);
+  },[]);
 
-    //TODO : calculate total  has 0 side effects , it should be removed
-    calculateTotal();
+  // Add useEffect to call fetchData once on mount
+  useEffect(() => {
+    // We define an inner async function to manage the call
+    const callFetchData = async () => {
+        await fetchData();
+    };
+    
+    callFetchData();
 
-    fetchData();
-    fetchData();
-  };
+    // No cleanup logic is necessary for a fire-and-forget initial fetch,
+    // assuming AbortController is not used (per previous requests).
+}, [fetchData]);
 
+// Using useMemo for the expensive calculation (runs only once)
+const expensiveCalc = useMemo(() => {
+    let result = 0;
+    for (let i = 0; i < 1000000; i++) {
+        result += i * Math.random();
+    }
+    return result;
+}, []); // Empty dependency array: memoized value
 
-  let expensiveCalc = 0;
-  for(let i = 0; i < 1000000; i++) {
-    expensiveCalc += i * Math.random();
-  }
+const handleAddUser = useCallback(() => {
+    console.log("Add user clicked");
+    handlePress(); // Handles count/global state/setTimeout
+    fetchData();  // Handles fetching new user/loading state
+    setAddButtonClickCount(prev => prev + 1);
+    setEmail(""); // Clear input
+}, [handlePress, fetchData]); // Dependency on stable functions
 
   return (
-    <ScrollView style={appStyles.scrollContainer}> 
+    <ScrollView style={appStyles.scrollContainer}>
       <StatusBar style="auto" />
-      <View style={appStyles.profileContainer}> 
-        <Text style={appStyles.headerText}>
-          User Profile Manager
-        </Text>
-        
+      <View style={appStyles.profileContainer}>
+        <Text style={appStyles.headerText}>User Profile Manager</Text>
+
         <View style={appStyles.inputGroup}>
           <Text style={appStyles.inputLabel}>Name:</Text>
           <TextInput
             style={appStyles.textInput}
             placeholder="Enter name"
             onChangeText={(text) => {
-              console.log('Name input:', text);
+              console.log("Name input:", text);
               // we always should avoid direct state mutation, thats leading to skipped re-renders.
-              setData(prev => ({ ...prev, name: text }));
+              setAppState((prev) => ({ ...prev, name: text }));
             }}
           />
         </View>
@@ -130,54 +142,35 @@ export default function App() {
 
         <TouchableOpacity
           style={appStyles.buttonPrimary}
-          onPress={() => {
-            console.log('Add user clicked');
-            handlePress();
-            setAddButtonClickCount(addButtonClickCount + 1);
-            console.log('Email value:', email); 
-            setEmail('');
-          }}
+          onPress={handleAddUser}
         >
-          <Text style={appStyles.buttonText}>
-            Add User
-          </Text>
+          <Text style={appStyles.buttonText}>Add User</Text>
         </TouchableOpacity>
 
         <View style={appStyles.counterContainer}>
           <Text style={appStyles.counterText}>
-            Count: {data.count} | Add Button Clicks: {addButtonClickCount} | Global: {globalCounter}
+            Count: {appState.count} | Add Button Clicks: {addButtonClickCount} |
+            Global: {globalCounter}
           </Text>
           <Text style={appStyles.expensiveCalcText}>
             Expensive calc: {expensiveCalc.toFixed(2)}
           </Text>
         </View>
-
-        <View style={{marginTop: 20}}>
-          <Text style={appStyles.counterText}>
-            Users ({data.users.length}):
-          </Text>
-          {data.users.map((user: User) => (
-            <View key={user.id} style={appStyles.userMapItemContainer}>
-              <Text style={appStyles.userMapName}>{user.name}</Text>
-              <Text style={appStyles.userMapId}>{user.id}</Text>
-            </View>
-          ))}
-        </View>
-
+        {/* users already shown using FlatList no need to map again */}
         <FlatList
-          data={data.users}
+          data={appState.users}
           keyExtractor={(item) => item.id.toString()}
           renderItem={({ item }: { item: User }) => (
             <UserListItem user={item} />
           )}
         />
 
-        {data.users.length > 0 ? (
+        {appState.users.length > 0 ? (
           <TouchableOpacity
             style={appStyles.buttonSecondary}
             onPress={() => {
-              console.log('Clearing users');
-              setData(prev => ({ ...prev, users: [] }));
+              console.log("Clearing users");
+              setAppState((prev) => ({ ...prev, users: [] }));
             }}
           >
             <Text style={appStyles.buttonText}>Clear All</Text>
@@ -193,7 +186,6 @@ export default function App() {
             </View>
           </View>
         </View>
-
       </View>
     </ScrollView>
   );
