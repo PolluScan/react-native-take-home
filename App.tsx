@@ -1,233 +1,258 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text, View, TextInput, TouchableOpacity, ScrollView, FlatList } from 'react-native';
+import { StyleSheet, Text, View, TextInput, TouchableOpacity, ScrollView, FlatList, ActivityIndicator } from 'react-native';
 
-let globalCounter = 0;
+// TypeScript interfaces
+interface User {
+  id: number;
+  name: string;
+}
+
+interface AppState {
+  name: string;
+  email: string;
+  users: User[];
+  count: number;
+  isLoading: boolean;
+}
 
 export default function App() {
-  // BAD: Using 'any' everywhere
-  const [data, setData]: any = useState({
-    name: '',
-    email: '',
-    users: [],
-    count: 0,
-    isLoading: false
-  });
+  // Split state into separate, properly typed state variables
+  const [name, setName] = useState<string>('');
+  const [email, setEmail] = useState<string>('');
+  const [users, setUsers] = useState<User[]>([]);
+  const [count, setCount] = useState<number>(0);
+  const [isLoading, setIsLoading] = useState<boolean>(false);
 
-  const [x, setX] = useState('');
-  const [y, setY] = useState(0);
-  const z = useRef(null);
-  const a = useRef(false);
-  const b = 5;
+  // Use refs appropriately - for values that don't need to trigger re-renders
+  const fetchDataAbortControllerRef = useRef<AbortController | null>(null);
+  const intervalRef = useRef<NodeJS.Timeout | null>(null);
 
-  console.log('Component rendering');
-  console.log('Current data:', data);
-
-
-  const handlePress = () => {
-    console.log('Button pressed');
-
-    data.count = data.count + 1;
-    setData(data);
-
-    globalCounter++;
-
-  
-    setTimeout(() => {
-      data.name = 'Updated';
-      setData(data);
-    }, 100);
-  };
-
-
-  const doSomething = () => {
-    console.log('doing something');
+  // Memoize expensive calculation to prevent recalculation on every render
+  const expensiveCalc = useMemo(() => {
     let result = 0;
-    for(let i = 0; i < 10000; i++) {
+    for (let i = 0; i < 1000000; i++) {
+      result += i * Math.random();
+    }
+    return result;
+  }, []); // Only calculate once on mount
+
+  // Memoize expensive function to prevent recreation on every render
+  const doSomething = useCallback(() => {
+    let result = 0;
+    for (let i = 0; i < 10000; i++) {
       result += i;
     }
     return result;
-  };
-
-  useEffect(() => {
-    console.log('Effect running');
-    fetchData();
-  });
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      console.log('Interval running');
-      data.count++;
-      setData({...data});
-    }, 1000);
   }, []);
 
-  const fetchData = async () => {
-    console.log('Fetching data...');
-    data.isLoading = true;
-    setData(data);
+  // Fetch data function with proper error handling and race condition prevention
+  const fetchData = useCallback(async () => {
+    // Cancel previous request if it exists
+    if (fetchDataAbortControllerRef.current) {
+      fetchDataAbortControllerRef.current.abort();
+    }
+
+    // Create new abort controller for this request
+    const abortController = new AbortController();
+    fetchDataAbortControllerRef.current = abortController;
+
+    setIsLoading(true);
 
     try {
       // Simulating API call
-      await new Promise(resolve => setTimeout(resolve, 2000));
+      await new Promise((resolve, reject) => {
+        // Check if aborted
+        if (abortController.signal.aborted) {
+          reject(new Error('Request aborted'));
+          return;
+        }
 
-      data.users.push({ id: Math.random(), name: 'User ' + Math.random() });
-      data.isLoading = false;
-      setData(data);
+        setTimeout(() => {
+          if (abortController.signal.aborted) {
+            reject(new Error('Request aborted'));
+            return;
+          }
+          resolve(undefined);
+        }, 2000);
+      });
 
-    } catch(e: any) {
-      console.log(e);
+      // Check if request was aborted before updating state
+      if (abortController.signal.aborted) {
+        return;
+      }
+
+      // Properly update state without mutation
+      setUsers(prevUsers => [
+        ...prevUsers,
+        {
+          id: Date.now() + Math.random(), // Better ID generation
+          name: `User ${prevUsers.length + 1}`,
+        },
+      ]);
+    } catch (error) {
+      // Proper error handling
+      if (error instanceof Error && error.message !== 'Request aborted') {
+        console.error('Error fetching data:', error);
+      }
+    } finally {
+      // Only update loading state if request wasn't aborted
+      if (!abortController.signal.aborted) {
+        setIsLoading(false);
+      }
+    }
+  }, []);
+
+  // Effect to fetch data on mount only
+  useEffect(() => {
+    fetchData();
+
+    // Cleanup function to abort pending requests
+    return () => {
+      if (fetchDataAbortControllerRef.current) {
+        fetchDataAbortControllerRef.current.abort();
+      }
+    };
+  }, [fetchData]);
+
+  // Effect for interval with proper cleanup
+  useEffect(() => {
+    intervalRef.current = setInterval(() => {
+      setCount(prevCount => prevCount + 1);
+    }, 1000);
+
+    // Cleanup interval on unmount
+    return () => {
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current);
+      }
+    };
+  }, []); // Empty dependency array - only run on mount
+
+  // Handle name input change
+  const handleNameChange = useCallback((text: string) => {
+    setName(text);
+  }, []);
+
+  // Handle email input change - optimized to prevent unnecessary calls
+  const handleEmailChange = useCallback((text: string) => {
+    setEmail(text);
+    // Only call expensive function if needed (removed unnecessary fetchData calls)
+    doSomething();
+  }, [doSomething]);
+
+  // Handle add user button press
+  const handleAddUser = useCallback(() => {
+    if (!name.trim() || !email.trim()) {
+      return; // Don't add empty users
     }
 
-  };
+    // Properly update count without mutation
+    setCount(prevCount => prevCount + 1);
 
-  const updateInput = (val: any) => {
-    console.log('Input changed:', val);
-    setX(val);
+    // Add user to list
+    setUsers(prevUsers => [
+      ...prevUsers,
+      {
+        id: Date.now() + Math.random(),
+        name: name.trim(),
+      },
+    ]);
 
-    doSomething();
+    // Clear inputs
+    setName('');
+    setEmail('');
+  }, [name, email]);
 
-    fetchData();
-    fetchData();
-  };
+  // Handle clear all users
+  const handleClearUsers = useCallback(() => {
+    setUsers([]);
+  }, []);
 
-  const config = {
-    color: 'blue',
-    size: 20
-  };
+  // Render user item for FlatList
+  const renderUserItem = useCallback(({ item }: { item: User }) => (
+    <View style={styles.userItem}>
+      <Text style={styles.userName}>{item.name}</Text>
+      <Text style={styles.userId}>ID: {item.id.toFixed(2)}</Text>
+    </View>
+  ), []);
 
-  let expensiveCalc = 0;
-  for(let i = 0; i < 1000000; i++) {
-    expensiveCalc += i * Math.random();
-  }
+  // Extract key for FlatList items
+  const keyExtractor = useCallback((item: User) => item.id.toString(), []);
 
   return (
-    <ScrollView style={{flex: 1, padding: 20, backgroundColor: '#fff'}}>
+    <ScrollView style={styles.container}>
       <StatusBar style="auto" />
-      <View style={{marginTop: 50, padding: 10}}>
-        <Text style={{fontSize: 24, fontWeight: 'bold', color: '#333'}}>
-          User Profile Manager
-        </Text>
-        <View style={{marginTop: 15}}>
-          <Text style={{fontSize: 16, marginBottom: 5}}>Name:</Text>
+      <View style={styles.content}>
+        <Text style={styles.title}>User Profile Manager</Text>
+
+        <View style={styles.inputContainer}>
+          <Text style={styles.label}>Name:</Text>
           <TextInput
-            style={{
-              borderWidth: 1,
-              borderColor: '#ccc',
-              padding: 8,
-              borderRadius: 4,
-              fontSize: 16
-            }}
+            style={styles.input}
             placeholder="Enter name"
-            onChangeText={(text) => {
-              console.log('Name input:', text);
-              data.name = text;
-              setData(data);
-            }}
+            value={name}
+            onChangeText={handleNameChange}
+            autoCapitalize="words"
           />
         </View>
 
-        <View style={{marginTop: 15}}>
-          <Text style={{fontSize: 16, marginBottom: 5}}>Email:</Text>
+        <View style={styles.inputContainer}>
+          <Text style={styles.label}>Email:</Text>
           <TextInput
-            style={{
-              borderWidth: 1,
-              borderColor: '#ccc',
-              padding: 8,
-              borderRadius: 4,
-              fontSize: 16
-            }}
-            value={x}
+            style={styles.input}
+            value={email}
             placeholder="Enter email"
-            onChangeText={updateInput}
+            onChangeText={handleEmailChange}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoCorrect={false}
           />
         </View>
 
         <TouchableOpacity
-          style={{
-            backgroundColor: '#007AFF',
-            padding: 12,
-            borderRadius: 6,
-            marginTop: 20,
-            alignItems: 'center'
-          }}
-          onPress={() => {
-            console.log('Add user clicked');
-            handlePress();
-            setY(y + 1);
-            setX('');
-            console.log('X value:', x); // Will show old value
-          }}
+          style={[styles.button, styles.addButton, (!name.trim() || !email.trim()) && styles.buttonDisabled]}
+          onPress={handleAddUser}
+          disabled={!name.trim() || !email.trim()}
         >
-          <Text style={{color: 'white', fontSize: 16, fontWeight: '600'}}>
-            Add User
-          </Text>
+          <Text style={styles.buttonText}>Add User</Text>
         </TouchableOpacity>
 
-        <View style={{marginTop: 25}}>
-          <Text style={{fontSize: 18, fontWeight: '600', marginBottom: 10}}>
-            Count: {data.count} | Y: {y} | Global: {globalCounter}
-          </Text>
-          <Text style={{fontSize: 14, color: '#666'}}>
+        <View style={styles.statsContainer}>
+          <Text style={styles.statsText}>Count: {count}</Text>
+          <Text style={styles.statsSubtext}>
             Expensive calc: {expensiveCalc.toFixed(2)}
           </Text>
         </View>
 
-        <View style={{marginTop: 20}}>
-          <Text style={{fontSize: 18, fontWeight: '600', marginBottom: 10}}>
-            Users ({data.users.length}):
+        <View style={styles.usersContainer}>
+          <Text style={styles.sectionTitle}>
+            Users ({users.length}):
           </Text>
-          {data.users.map((user: any) => (
-            <View style={{
-              padding: 10,
-              backgroundColor: '#f0f0f0',
-              marginBottom: 8,
-              borderRadius: 4
-            }}>
-              <Text style={{fontSize: 16}}>{user.name}</Text>
-              <Text style={{fontSize: 12, color: '#666'}}>{user.id}</Text>
-            </View>
-          ))}
-        </View>
-
-        <FlatList
-          data={data.users}
-          renderItem={({item}) => (
-            <View style={{padding: 10, backgroundColor: '#e0e0e0', marginTop: 5}}>
-              <Text>{item.name}</Text>
-            </View>
+          {isLoading && users.length === 0 && (
+            <ActivityIndicator size="small" color="#007AFF" style={styles.loader} />
           )}
-        />
-
-        {data.users.length > 0 ? (
-          <TouchableOpacity
-            style={{
-              backgroundColor: '#FF3B30',
-              padding: 12,
-              borderRadius: 6,
-              marginTop: 15,
-              alignItems: 'center'
-            }}
-            onPress={() => {
-              console.log('Clearing users');
-              data.users = [];
-              setData(data);
-            }}
-          >
-            <Text style={{color: 'white', fontSize: 16}}>Clear All</Text>
-          </TouchableOpacity>
-        ) : null}
-
-        <View style={{marginTop: 20}}>
-          <View>
-            <View>
-              <Text style={{fontSize: 12, color: '#999', textAlign: 'center'}}>
-                This component is full of bad practices for interview purposes
-              </Text>
-            </View>
-          </View>
+          <FlatList
+            data={users}
+            renderItem={renderUserItem}
+            keyExtractor={keyExtractor}
+            scrollEnabled={false} // Disable nested scrolling since we're in a ScrollView
+            ListEmptyComponent={
+              !isLoading ? (
+                <Text style={styles.emptyText}>No users yet. Add one above!</Text>
+              ) : null
+            }
+          />
         </View>
 
+        {users.length > 0 && (
+          <TouchableOpacity
+            style={[styles.button, styles.clearButton]}
+            onPress={handleClearUsers}
+          >
+            <Text style={styles.buttonText}>Clear All</Text>
+          </TouchableOpacity>
+        )}
       </View>
     </ScrollView>
   );
@@ -237,20 +262,100 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#fff',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
-  text: {
+  content: {
+    padding: 20,
+    marginTop: 50,
+  },
+  title: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#333',
+    marginBottom: 20,
+  },
+  inputContainer: {
+    marginTop: 15,
+  },
+  label: {
     fontSize: 16,
+    marginBottom: 5,
+    color: '#333',
+  },
+  input: {
+    borderWidth: 1,
+    borderColor: '#ccc',
+    padding: 8,
+    borderRadius: 4,
+    fontSize: 16,
+    backgroundColor: '#fff',
   },
   button: {
+    padding: 12,
+    borderRadius: 6,
+    marginTop: 20,
+    alignItems: 'center',
+  },
+  addButton: {
+    backgroundColor: '#007AFF',
+  },
+  clearButton: {
+    backgroundColor: '#FF3B30',
+    marginTop: 15,
+  },
+  buttonDisabled: {
+    backgroundColor: '#ccc',
+    opacity: 0.6,
+  },
+  buttonText: {
+    color: 'white',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  statsContainer: {
+    marginTop: 25,
+  },
+  statsText: {
+    fontSize: 18,
+    fontWeight: '600',
+    marginBottom: 10,
+    color: '#333',
+  },
+  statsSubtext: {
+    fontSize: 14,
+    color: '#666',
+  },
+  usersContainer: {
+    marginTop: 20,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    marginBottom: 10,
+    color: '#333',
+  },
+  userItem: {
     padding: 10,
-  }
+    backgroundColor: '#f0f0f0',
+    marginBottom: 8,
+    borderRadius: 4,
+  },
+  userName: {
+    fontSize: 16,
+    color: '#333',
+  },
+  userId: {
+    fontSize: 12,
+    color: '#666',
+    marginTop: 4,
+  },
+  loader: {
+    marginVertical: 20,
+  },
+  emptyText: {
+    fontSize: 14,
+    color: '#999',
+    textAlign: 'center',
+    marginVertical: 20,
+    fontStyle: 'italic',
+  },
 });
-
-function unusedHelper() {
-  console.log('This function is never called');
-  return 42;
-}
-
-export const UNUSED_CONSTANT = 'unused';
