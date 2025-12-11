@@ -1,19 +1,21 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, Text, View, TextInput, TouchableOpacity, ScrollView, FlatList } from 'react-native';
+import { AppState, User } from './types';
+import UserListItem from './components/UserListItem';
 
 let globalCounter = 0;
 
 export default function App() {
   // BAD: Using 'any' everywhere
-  const [data, setData]: any = useState({
+  const [data, setData] = useState<AppState>({
     name: '',
     email: '',
     users: [],
     count: 0,
     isLoading: false
   });
-
+  
   const [x, setX] = useState('');
   const [y, setY] = useState(0);
   const z = useRef(null);
@@ -81,7 +83,7 @@ export default function App() {
 
   };
 
-  const updateInput = (val: any) => {
+  const updateInput = (val: string) => {
     console.log('Input changed:', val);
     setX(val);
 
@@ -121,6 +123,7 @@ export default function App() {
             placeholder="Enter name"
             onChangeText={(text) => {
               console.log('Name input:', text);
+              // we always should avoid direct state mutation, thats leading to skipped re-renders.
               data.name = text;
               setData(data);
             }}
@@ -177,7 +180,7 @@ export default function App() {
           <Text style={{fontSize: 18, fontWeight: '600', marginBottom: 10}}>
             Users ({data.users.length}):
           </Text>
-          {data.users.map((user: any) => (
+          {data.users.map((user: User) => (
             <View style={{
               padding: 10,
               backgroundColor: '#f0f0f0',
@@ -192,10 +195,9 @@ export default function App() {
 
         <FlatList
           data={data.users}
-          renderItem={({item}) => (
-            <View style={{padding: 10, backgroundColor: '#e0e0e0', marginTop: 5}}>
-              <Text>{item.name}</Text>
-            </View>
+          renderItem={({ item }: { item: User }) => (
+            // UserListItem is still correctly called inside the render function.
+            <UserListItem user={item} />
           )}
         />
 
