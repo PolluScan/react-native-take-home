@@ -1,256 +1,425 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, Text, View, TextInput, TouchableOpacity, ScrollView, FlatList } from 'react-native';
 
-let globalCounter = 0;
+// ===================================================================
+// TYPESCRIPT INTERFACES
+// ===================================================================
+// FIX: Added proper TypeScript interfaces instead of using 'any'
+// WHY: Type safety catches bugs at compile time and improves IDE autocomplete
+interface User {
+  id: number;
+  name: string;
+}
 
 export default function App() {
-  // BAD: Using 'any' everywhere
-  const [data, setData]: any = useState({
-    name: '',
-    email: '',
-    users: [],
-    count: 0,
-    isLoading: false
-  });
+  // ===================================================================
+  // STATE MANAGEMENT
+  // ===================================================================
+  // FIX: Split single state object into separate states with proper types
+  // WHY: Better granularity, easier to update immutably, TypeScript type inference
+  const [name, setName] = useState<string>('');
+  const [email, setEmail] = useState<string>('');
+  const [users, setUsers] = useState<User[]>([]);
+  const [count, setCount] = useState<number>(0);
+  const [isLoading, setIsLoading] = useState<boolean>(false);
 
-  const [x, setX] = useState('');
-  const [y, setY] = useState(0);
-  const z = useRef(null);
-  const a = useRef(false);
-  const b = 5;
-
-  console.log('Component rendering');
-  console.log('Current data:', data);
-
-
-  const handlePress = () => {
-    console.log('Button pressed');
-
-    data.count = data.count + 1;
-    setData(data);
-
-    globalCounter++;
-
+  // FIX: Renamed variables from x, y, z, a, b to meaningful names
+  // WHY: Code readability and maintainability
+  const [buttonPressCount, setButtonPressCount] = useState<number>(0);
+  const isMountedRef = useRef<boolean>(false);
   
-    setTimeout(() => {
-      data.name = 'Updated';
-      setData(data);
-    }, 100);
-  };
-
-
-  const doSomething = () => {
-    console.log('doing something');
+  // ===================================================================
+  // MEMOIZED VALUES
+  // ===================================================================
+  // FIX: Wrapped expensive calculation in useMemo
+  // WHY: Prevents recalculation on every render, only recalculates when dependencies change
+  const expensiveCalc = useMemo(() => {
     let result = 0;
-    for(let i = 0; i < 10000; i++) {
-      result += i;
+    for (let i = 0; i < 1000000; i++) {
+      result += i * Math.random();
     }
     return result;
-  };
+  }, []); // Empty array means calculate only once on mount
 
-  useEffect(() => {
-    console.log('Effect running');
-    fetchData();
-  });
+  // ===================================================================
+  // MEMOIZED CALLBACKS
+  // ===================================================================
+  // FIX: Wrapped fetchData in useCallback to prevent recreation on every render
+  // WHY: Stable function reference improves performance and prevents unnecessary effect triggers
+  const fetchData = useCallback(async () => {
+    // FIX: Check if component is mounted before setting state
+    // WHY: Prevents memory leaks and "Can't perform state update on unmounted component" warnings
+    if (!isMountedRef.current) return;
 
-  useEffect(() => {
-    const interval = setInterval(() => {
-      console.log('Interval running');
-      data.count++;
-      setData({...data});
-    }, 1000);
-  }, []);
-
-  const fetchData = async () => {
     console.log('Fetching data...');
-    data.isLoading = true;
-    setData(data);
+    setIsLoading(true);
 
     try {
       // Simulating API call
       await new Promise(resolve => setTimeout(resolve, 2000));
 
-      data.users.push({ id: Math.random(), name: 'User ' + Math.random() });
-      data.isLoading = false;
-      setData(data);
+      // FIX: Check again after async operation
+      if (!isMountedRef.current) return;
 
-    } catch(e: any) {
-      console.log(e);
+      // FIX: Immutable state update using functional update and spread operator
+      // WHY: React needs new references to detect changes and trigger re-renders
+      setUsers(prevUsers => [...prevUsers, {
+        id: Date.now() + Math.random(),
+        name: `User ${Math.floor(Math.random() * 1000)}`
+      }]);
+      setIsLoading(false);
+    } catch (error) {
+      // FIX: Proper error typing and handling
+      // WHY: Type safety and proper error management
+      console.error('Error fetching data:', error);
+      if (isMountedRef.current) {
+        setIsLoading(false);
+      }
     }
+  }, []); // No dependencies needed since we use functional updates
 
-  };
+  // FIX: Wrapped handlePress in useCallback
+  // WHY: Prevents function recreation on every render
+  const handlePress = useCallback(() => {
+    console.log('Button pressed');
+    
+    // FIX: Immutable state update using functional updater
+    // WHY: Ensures we always work with latest state value
+    setCount(prevCount => prevCount + 1);
 
-  const updateInput = (val: any) => {
-    console.log('Input changed:', val);
-    setX(val);
+    // FIX: Removed setTimeout with direct state mutation
+    // WHY: That was causing race conditions and state mutation bugs
+  }, []);
 
-    doSomething();
+  // FIX: Removed expensive operations from input handler
+  // WHY: doSomething() and double fetchData() calls were killing performance on every keystroke
+  const updateEmailInput = useCallback((value: string) => {
+    console.log('Email input changed:', value);
+    setEmail(value);
+  }, []);
 
+  // FIX: Separate handler for name input with proper typing
+  // WHY: Proper separation of concerns and type safety
+  const updateNameInput = useCallback((value: string) => {
+    console.log('Name input changed:', value);
+    setName(value);
+  }, []);
+
+  // FIX: Memoized clear handler
+  const handleClearUsers = useCallback(() => {
+    console.log('Clearing users');
+    // FIX: Immutable state update - set to new empty array
+    // WHY: Creates new reference for React to detect change
+    setUsers([]);
+  }, []);
+
+  // FIX: Memoized add user handler
+  const handleAddUser = useCallback(() => {
+    console.log('Add user clicked');
+    handlePress();
+    setButtonPressCount(prev => prev + 1);
+    
+    // Add user if name and email are provided
+    if (name.trim() && email.trim()) {
+      setUsers(prevUsers => [...prevUsers, {
+        id: Date.now(),
+        name: `${name} (${email})`
+      }]);
+      // Clear inputs after adding
+      setName('');
+      setEmail('');
+    }
+  }, [name, email, handlePress]);
+
+  // ===================================================================
+  // EFFECTS
+  // ===================================================================
+  // FIX: Added proper dependency array to prevent infinite loop
+  // WHY: Empty dependency array means this only runs once on mount
+  useEffect(() => {
+    console.log('Component mounted - initial data fetch');
+    isMountedRef.current = true;
     fetchData();
-    fetchData();
-  };
 
-  const config = {
-    color: 'blue',
-    size: 20
-  };
+    // FIX: Cleanup function to mark component as unmounted
+    // WHY: Prevents state updates on unmounted component
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, [fetchData]);
 
-  let expensiveCalc = 0;
-  for(let i = 0; i < 1000000; i++) {
-    expensiveCalc += i * Math.random();
-  }
+  // FIX: Added cleanup for interval to prevent memory leak
+  // WHY: Intervals must be cleared when component unmounts
+  useEffect(() => {
+    const interval = setInterval(() => {
+      console.log('Interval running');
+      // FIX: Use functional update to avoid stale closure
+      // WHY: Ensures we always increment the latest count value
+      setCount(prevCount => prevCount + 1);
+    }, 1000);
 
+    // FIX: Return cleanup function
+    // WHY: Clears interval when component unmounts, preventing memory leak
+    return () => {
+      console.log('Clearing interval');
+      clearInterval(interval);
+    };
+  }, []); // Empty array means setup once, cleanup on unmount
+
+  // ===================================================================
+  // RENDER HELPERS
+  // ===================================================================
+  // FIX: Extracted FlatList renderItem to separate memoized component
+  // WHY: Better performance, prevents recreation on every render
+  const renderUserItem = useCallback(({ item }: { item: User }) => (
+    <View style={styles.userItem}>
+      <Text style={styles.userName}>{item.name}</Text>
+      <Text style={styles.userId}>ID: {item.id}</Text>
+    </View>
+  ), []);
+
+  // FIX: Memoized keyExtractor for FlatList
+  // WHY: Prevents recreation and improves list performance
+  const keyExtractor = useCallback((item: User) => item.id.toString(), []);
+
+  // ===================================================================
+  // RENDER
+  // ===================================================================
   return (
-    <ScrollView style={{flex: 1, padding: 20, backgroundColor: '#fff'}}>
+    <ScrollView style={styles.container}>
       <StatusBar style="auto" />
-      <View style={{marginTop: 50, padding: 10}}>
-        <Text style={{fontSize: 24, fontWeight: 'bold', color: '#333'}}>
+      <View style={styles.content}>
+        <Text style={styles.title}>
           User Profile Manager
         </Text>
-        <View style={{marginTop: 15}}>
-          <Text style={{fontSize: 16, marginBottom: 5}}>Name:</Text>
+
+        {/* Name Input */}
+        <View style={styles.inputContainer}>
+          <Text style={styles.label}>Name:</Text>
           <TextInput
-            style={{
-              borderWidth: 1,
-              borderColor: '#ccc',
-              padding: 8,
-              borderRadius: 4,
-              fontSize: 16
-            }}
+            style={styles.input}
             placeholder="Enter name"
-            onChangeText={(text) => {
-              console.log('Name input:', text);
-              data.name = text;
-              setData(data);
-            }}
+            value={name}
+            onChangeText={updateNameInput}
+            accessibilityLabel="Name input"
           />
         </View>
 
-        <View style={{marginTop: 15}}>
-          <Text style={{fontSize: 16, marginBottom: 5}}>Email:</Text>
+        {/* Email Input */}
+        <View style={styles.inputContainer}>
+          <Text style={styles.label}>Email:</Text>
           <TextInput
-            style={{
-              borderWidth: 1,
-              borderColor: '#ccc',
-              padding: 8,
-              borderRadius: 4,
-              fontSize: 16
-            }}
-            value={x}
+            style={styles.input}
+            value={email}
             placeholder="Enter email"
-            onChangeText={updateInput}
+            onChangeText={updateEmailInput}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            accessibilityLabel="Email input"
           />
         </View>
 
+        {/* Add User Button */}
         <TouchableOpacity
-          style={{
-            backgroundColor: '#007AFF',
-            padding: 12,
-            borderRadius: 6,
-            marginTop: 20,
-            alignItems: 'center'
-          }}
-          onPress={() => {
-            console.log('Add user clicked');
-            handlePress();
-            setY(y + 1);
-            setX('');
-            console.log('X value:', x); // Will show old value
-          }}
+          style={styles.addButton}
+          onPress={handleAddUser}
+          accessibilityLabel="Add user button"
+          accessibilityRole="button"
         >
-          <Text style={{color: 'white', fontSize: 16, fontWeight: '600'}}>
+          <Text style={styles.addButtonText}>
             Add User
           </Text>
         </TouchableOpacity>
 
-        <View style={{marginTop: 25}}>
-          <Text style={{fontSize: 18, fontWeight: '600', marginBottom: 10}}>
-            Count: {data.count} | Y: {y} | Global: {globalCounter}
+        {/* Stats Display */}
+        <View style={styles.statsContainer}>
+          <Text style={styles.statsText}>
+            Count: {count} | Presses: {buttonPressCount}
           </Text>
-          <Text style={{fontSize: 14, color: '#666'}}>
+          <Text style={styles.subText}>
             Expensive calc: {expensiveCalc.toFixed(2)}
           </Text>
-        </View>
-
-        <View style={{marginTop: 20}}>
-          <Text style={{fontSize: 18, fontWeight: '600', marginBottom: 10}}>
-            Users ({data.users.length}):
-          </Text>
-          {data.users.map((user: any) => (
-            <View style={{
-              padding: 10,
-              backgroundColor: '#f0f0f0',
-              marginBottom: 8,
-              borderRadius: 4
-            }}>
-              <Text style={{fontSize: 16}}>{user.name}</Text>
-              <Text style={{fontSize: 12, color: '#666'}}>{user.id}</Text>
-            </View>
-          ))}
-        </View>
-
-        <FlatList
-          data={data.users}
-          renderItem={({item}) => (
-            <View style={{padding: 10, backgroundColor: '#e0e0e0', marginTop: 5}}>
-              <Text>{item.name}</Text>
-            </View>
+          {isLoading && (
+            <Text style={styles.loadingText}>Loading...</Text>
           )}
-        />
-
-        {data.users.length > 0 ? (
-          <TouchableOpacity
-            style={{
-              backgroundColor: '#FF3B30',
-              padding: 12,
-              borderRadius: 6,
-              marginTop: 15,
-              alignItems: 'center'
-            }}
-            onPress={() => {
-              console.log('Clearing users');
-              data.users = [];
-              setData(data);
-            }}
-          >
-            <Text style={{color: 'white', fontSize: 16}}>Clear All</Text>
-          </TouchableOpacity>
-        ) : null}
-
-        <View style={{marginTop: 20}}>
-          <View>
-            <View>
-              <Text style={{fontSize: 12, color: '#999', textAlign: 'center'}}>
-                This component is full of bad practices for interview purposes
-              </Text>
-            </View>
-          </View>
         </View>
 
+        {/* Users List */}
+        <View style={styles.usersSection}>
+          <Text style={styles.sectionTitle}>
+            Users ({users.length}):
+          </Text>
+          
+          {/* FIX: Replaced .map() with FlatList and added proper key extraction */}
+          {/* WHY: FlatList is optimized for lists, proper keys prevent React warnings */}
+          <FlatList
+            data={users}
+            renderItem={renderUserItem}
+            keyExtractor={keyExtractor}
+            scrollEnabled={false}
+            ListEmptyComponent={
+              <Text style={styles.emptyText}>No users yet. Add some!</Text>
+            }
+          />
+        </View>
+
+        {/* Clear Button */}
+        {users.length > 0 && (
+          <TouchableOpacity
+            style={styles.clearButton}
+            onPress={handleClearUsers}
+            accessibilityLabel="Clear all users button"
+            accessibilityRole="button"
+          >
+            <Text style={styles.clearButtonText}>Clear All</Text>
+          </TouchableOpacity>
+        )}
+
+        {/* Footer */}
+        <View style={styles.footer}>
+          <Text style={styles.footerText}>
+            Refactored with React Native best practices
+          </Text>
+        </View>
       </View>
     </ScrollView>
   );
 }
 
+// ===================================================================
+// STYLES
+// ===================================================================
+// FIX: Moved all inline styles to StyleSheet
+// WHY: StyleSheet.create() optimizes styles and improves performance
 const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#fff',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
-  text: {
+  content: {
+    marginTop: 50,
+    padding: 20,
+  },
+  title: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#333',
+    marginBottom: 20,
+  },
+  inputContainer: {
+    marginTop: 15,
+  },
+  label: {
     fontSize: 16,
+    marginBottom: 5,
+    color: '#333',
   },
-  button: {
-    padding: 10,
-  }
+  input: {
+    borderWidth: 1,
+    borderColor: '#ccc',
+    padding: 12,
+    borderRadius: 8,
+    fontSize: 16,
+    backgroundColor: '#fafafa',
+  },
+  addButton: {
+    backgroundColor: '#007AFF',
+    padding: 15,
+    borderRadius: 8,
+    marginTop: 20,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  addButtonText: {
+    color: 'white',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  statsContainer: {
+    marginTop: 25,
+    padding: 15,
+    backgroundColor: '#f8f9fa',
+    borderRadius: 8,
+  },
+  statsText: {
+    fontSize: 18,
+    fontWeight: '600',
+    marginBottom: 5,
+  },
+  subText: {
+    fontSize: 14,
+    color: '#666',
+  },
+  loadingText: {
+    fontSize: 14,
+    color: '#007AFF',
+    marginTop: 5,
+    fontStyle: 'italic',
+  },
+  usersSection: {
+    marginTop: 20,
+  },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: '600',
+    marginBottom: 10,
+    color: '#333',
+  },
+  userItem: {
+    padding: 12,
+    backgroundColor: '#f0f0f0',
+    marginBottom: 8,
+    borderRadius: 8,
+    borderLeftWidth: 3,
+    borderLeftColor: '#007AFF',
+  },
+  userName: {
+    fontSize: 16,
+    fontWeight: '500',
+    color: '#333',
+  },
+  userId: {
+    fontSize: 12,
+    color: '#666',
+    marginTop: 4,
+  },
+  emptyText: {
+    fontSize: 14,
+    color: '#999',
+    fontStyle: 'italic',
+    textAlign: 'center',
+    padding: 20,
+  },
+  clearButton: {
+    backgroundColor: '#FF3B30',
+    padding: 15,
+    borderRadius: 8,
+    marginTop: 15,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  clearButtonText: {
+    color: 'white',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  footer: {
+    marginTop: 30,
+    marginBottom: 20,
+    padding: 15,
+  },
+  footerText: {
+    fontSize: 12,
+    color: '#999',
+    textAlign: 'center',
+  },
 });
-
-function unusedHelper() {
-  console.log('This function is never called');
-  return 42;
-}
-
-export const UNUSED_CONSTANT = 'unused';
