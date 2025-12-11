@@ -16,11 +16,8 @@ export default function App() {
     isLoading: false
   });
   
-  const [x, setX] = useState('');
-  const [y, setY] = useState(0);
-  const z = useRef(null);
-  const a = useRef(false);
-  const b = 5;
+  const [email, setEmail] = useState('');
+  const [addButtonClickCount, setAddButtonClickCount] = useState(0);
 
   console.log('Component rendering');
   console.log('Current data:', data);
@@ -42,7 +39,7 @@ export default function App() {
   };
 
 
-  const doSomething = () => {
+  const calculateTotal = () => {
     console.log('doing something');
     let result = 0;
     for(let i = 0; i < 10000; i++) {
@@ -83,20 +80,17 @@ export default function App() {
 
   };
 
-  const updateInput = (val: string) => {
-    console.log('Input changed:', val);
-    setX(val);
+  const updateInput = (value: string) => {
+    console.log('Input changed:', value);
+    setEmail(value);
 
-    doSomething();
+    //TODO : calculate total  has 0 side effects , it should be removed
+    calculateTotal();
 
     fetchData();
     fetchData();
   };
 
-  const config = {
-    color: 'blue',
-    size: 20
-  };
 
   let expensiveCalc = 0;
   for(let i = 0; i < 1000000; i++) {
@@ -140,7 +134,7 @@ export default function App() {
               borderRadius: 4,
               fontSize: 16
             }}
-            value={x}
+            value={email}
             placeholder="Enter email"
             onChangeText={updateInput}
           />
@@ -157,9 +151,10 @@ export default function App() {
           onPress={() => {
             console.log('Add user clicked');
             handlePress();
-            setY(y + 1);
-            setX('');
-            console.log('X value:', x); // Will show old value
+            setAddButtonClickCount(addButtonClickCount + 1);
+            // to show the old value we must call the log before setting '' to email
+            console.log('Email value:', email); // Will show old value
+            setEmail('');
           }}
         >
           <Text style={{color: 'white', fontSize: 16, fontWeight: '600'}}>
@@ -169,7 +164,7 @@ export default function App() {
 
         <View style={{marginTop: 25}}>
           <Text style={{fontSize: 18, fontWeight: '600', marginBottom: 10}}>
-            Count: {data.count} | Y: {y} | Global: {globalCounter}
+            Count: {data.count} | Add Button Clicks: {addButtonClickCount} | Global: {globalCounter}
           </Text>
           <Text style={{fontSize: 14, color: '#666'}}>
             Expensive calc: {expensiveCalc.toFixed(2)}
@@ -196,7 +191,6 @@ export default function App() {
         <FlatList
           data={data.users}
           renderItem={({ item }: { item: User }) => (
-            // UserListItem is still correctly called inside the render function.
             <UserListItem user={item} />
           )}
         />
