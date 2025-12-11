@@ -1,13 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { Text, View, TextInput, TouchableOpacity, ScrollView, FlatList } from 'react-native';
+import { Text, View, TextInput, TouchableOpacity, ScrollView, FlatList } from 'react-native'; 
 import { AppState, User } from './src/types';
-import UserListItem from './components/UserListItem';
+import { appStyles } from './src/styles/app';
+import UserListItem from './src/components/UserListItem';
 
 let globalCounter = 0;
 
 export default function App() {
-  // BAD: Using 'any' everywhere
+  
   const [data, setData] = useState<AppState>({
     name: '',
     email: '',
@@ -26,15 +27,15 @@ export default function App() {
   const handlePress = () => {
     console.log('Button pressed');
 
-    data.count = data.count + 1;
-    setData(data);
+    setData(prev => ({ ...prev, count: prev.count + 1 }));
 
     globalCounter++;
 
   
     setTimeout(() => {
-      data.name = 'Updated';
-      setData(data);
+
+      setData(prev => ({ ...prev, name: 'Updated' }));
+
     }, 100);
   };
 
@@ -56,23 +57,22 @@ export default function App() {
   useEffect(() => {
     const interval = setInterval(() => {
       console.log('Interval running');
-      data.count++;
-      setData({...data});
+
+      setData(prev => ({ ...prev, count: prev.count + 1 }));
     }, 1000);
   }, []);
 
   const fetchData = async () => {
     console.log('Fetching data...');
-    data.isLoading = true;
-    setData(data);
+
+    setData(prev => ({ ...prev, isLoading: true }));
 
     try {
       // Simulating API call
       await new Promise(resolve => setTimeout(resolve, 2000));
 
-      data.users.push({ id: Math.random(), name: 'User ' + Math.random() });
-      data.isLoading = false;
-      setData(data);
+      const newUser = { id: Math.random(), name: 'User ' + Math.random() }; 
+      setData(prev => ({ ...prev, users: [...prev.users, newUser], isLoading: false, }));
 
     } catch(e: any) {
       console.log(e);
@@ -98,42 +98,30 @@ export default function App() {
   }
 
   return (
-    <ScrollView style={{flex: 1, padding: 20, backgroundColor: '#fff'}}>
+    <ScrollView style={appStyles.scrollContainer}> 
       <StatusBar style="auto" />
-      <View style={{marginTop: 50, padding: 10}}>
-        <Text style={{fontSize: 24, fontWeight: 'bold', color: '#333'}}>
+      <View style={appStyles.profileContainer}> 
+        <Text style={appStyles.headerText}>
           User Profile Manager
         </Text>
-        <View style={{marginTop: 15}}>
-          <Text style={{fontSize: 16, marginBottom: 5}}>Name:</Text>
+        
+        <View style={appStyles.inputGroup}>
+          <Text style={appStyles.inputLabel}>Name:</Text>
           <TextInput
-            style={{
-              borderWidth: 1,
-              borderColor: '#ccc',
-              padding: 8,
-              borderRadius: 4,
-              fontSize: 16
-            }}
+            style={appStyles.textInput}
             placeholder="Enter name"
             onChangeText={(text) => {
               console.log('Name input:', text);
               // we always should avoid direct state mutation, thats leading to skipped re-renders.
-              data.name = text;
-              setData(data);
+              setData(prev => ({ ...prev, name: text }));
             }}
           />
         </View>
 
-        <View style={{marginTop: 15}}>
-          <Text style={{fontSize: 16, marginBottom: 5}}>Email:</Text>
+        <View style={appStyles.inputGroup}>
+          <Text style={appStyles.inputLabel}>Email:</Text>
           <TextInput
-            style={{
-              borderWidth: 1,
-              borderColor: '#ccc',
-              padding: 8,
-              borderRadius: 4,
-              fontSize: 16
-            }}
+            style={appStyles.textInput}
             value={email}
             placeholder="Enter email"
             onChangeText={updateInput}
@@ -141,55 +129,44 @@ export default function App() {
         </View>
 
         <TouchableOpacity
-          style={{
-            backgroundColor: '#007AFF',
-            padding: 12,
-            borderRadius: 6,
-            marginTop: 20,
-            alignItems: 'center'
-          }}
+          style={appStyles.buttonPrimary}
           onPress={() => {
             console.log('Add user clicked');
             handlePress();
             setAddButtonClickCount(addButtonClickCount + 1);
-            // to show the old value we must call the log before setting '' to email
-            console.log('Email value:', email); // Will show old value
+            console.log('Email value:', email); 
             setEmail('');
           }}
         >
-          <Text style={{color: 'white', fontSize: 16, fontWeight: '600'}}>
+          <Text style={appStyles.buttonText}>
             Add User
           </Text>
         </TouchableOpacity>
 
-        <View style={{marginTop: 25}}>
-          <Text style={{fontSize: 18, fontWeight: '600', marginBottom: 10}}>
+        <View style={appStyles.counterContainer}>
+          <Text style={appStyles.counterText}>
             Count: {data.count} | Add Button Clicks: {addButtonClickCount} | Global: {globalCounter}
           </Text>
-          <Text style={{fontSize: 14, color: '#666'}}>
+          <Text style={appStyles.expensiveCalcText}>
             Expensive calc: {expensiveCalc.toFixed(2)}
           </Text>
         </View>
 
         <View style={{marginTop: 20}}>
-          <Text style={{fontSize: 18, fontWeight: '600', marginBottom: 10}}>
+          <Text style={appStyles.counterText}>
             Users ({data.users.length}):
           </Text>
           {data.users.map((user: User) => (
-            <View style={{
-              padding: 10,
-              backgroundColor: '#f0f0f0',
-              marginBottom: 8,
-              borderRadius: 4
-            }}>
-              <Text style={{fontSize: 16}}>{user.name}</Text>
-              <Text style={{fontSize: 12, color: '#666'}}>{user.id}</Text>
+            <View key={user.id} style={appStyles.userMapItemContainer}>
+              <Text style={appStyles.userMapName}>{user.name}</Text>
+              <Text style={appStyles.userMapId}>{user.id}</Text>
             </View>
           ))}
         </View>
 
         <FlatList
           data={data.users}
+          keyExtractor={(item) => item.id.toString()}
           renderItem={({ item }: { item: User }) => (
             <UserListItem user={item} />
           )}
@@ -197,27 +174,20 @@ export default function App() {
 
         {data.users.length > 0 ? (
           <TouchableOpacity
-            style={{
-              backgroundColor: '#FF3B30',
-              padding: 12,
-              borderRadius: 6,
-              marginTop: 15,
-              alignItems: 'center'
-            }}
+            style={appStyles.buttonSecondary}
             onPress={() => {
               console.log('Clearing users');
-              data.users = [];
-              setData(data);
+              setData(prev => ({ ...prev, users: [] }));
             }}
           >
-            <Text style={{color: 'white', fontSize: 16}}>Clear All</Text>
+            <Text style={appStyles.buttonText}>Clear All</Text>
           </TouchableOpacity>
         ) : null}
 
-        <View style={{marginTop: 20}}>
+        <View style={appStyles.footerContainer}>
           <View>
             <View>
-              <Text style={{fontSize: 12, color: '#999', textAlign: 'center'}}>
+              <Text style={appStyles.footerText}>
                 This component is full of bad practices for interview purposes
               </Text>
             </View>
@@ -228,5 +198,3 @@ export default function App() {
     </ScrollView>
   );
 }
-
-
