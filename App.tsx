@@ -229,24 +229,4 @@ export default function App() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  text: {
-    fontSize: 16,
-  },
-  button: {
-    padding: 10,
-  }
-});
 
-function unusedHelper() {
-  console.log('This function is never called');
-  return 42;
-}
-
-export const UNUSED_CONSTANT = 'unused';
