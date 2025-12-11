@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { Text, View, TextInput, TouchableOpacity, ScrollView, FlatList } from 'react-native';
-import { AppState, User } from './types';
+import { AppState, User } from './src/types';
 import UserListItem from './components/UserListItem';
 
 let globalCounter = 0;
