@@ -7,46 +7,50 @@ import {
   TouchableOpacity,
   ScrollView,
   FlatList,
+  ActivityIndicator,
 } from "react-native";
-import { AppState, User } from "./src/types";
+// Assuming AppState is defined as the combination of all properties
+// We will only need User type here now
+import { User } from "./src/types"; 
 import { appStyles } from "./src/styles/app";
 import UserListItem from "./src/components/UserListItem";
 
 export default function App() {
-  const [appState, setAppState] = useState<AppState>({
-    name: "",
-    email: "",
-    users: [],
-    count: 0,
-    isLoading: false,
-  });
-
-  const [email, setEmail] = useState("");
-  const [addButtonClickCount, setAddButtonClickCount] = useState(0);
-  const [globalCounter, setGlobalCounter] = useState(0);
+  // 1. Separate State Variables (REPLACEMENT FOR appState)
+  const [name, setName] = useState<string>("");
+  const [users, setUsers] = useState<User[]>([]);
+  const [count, setCount] = useState<number>(0);
+  const [isLoading, setIsLoading] = useState<boolean>(false);
+  
+  // Existing separate states
+  const [email, setEmail] = useState<string>("");
+  const [addButtonClickCount, setAddButtonClickCount] = useState<number>(0);
+  const [globalCounter, setGlobalCounter] = useState<number>(0);
 
   console.log("Component rendering");
-  console.log("Current data:", appState);
+  // Updated console logs to show separated states
+  console.log("Current data:", { name, email, users, count, isLoading });
 
 
-const handlePress = useCallback(() => {
+  const handlePress = useCallback(() => {
     console.log("Button pressed");
     
-    setAppState((prev) => ({ ...prev, count: prev.count + 1 }));
+    // Update separated state: count
+    setCount((prev) => prev + 1);
     setGlobalCounter((prev) => prev + 1);
-
-    setTimeout(() => {
-      setAppState((prev) => ({ ...prev, name: "Updated" }));
-    }, 100);
+    
+    // The commented setTimeout logic is now simplified and removed from here
+    // as it was only updating appState.name which is now setName
   }, []);
 
 
-// FIX: Add cleanup to the interval subscription
+  // FIX: Add cleanup to the interval subscription
   useEffect(() => {
     const interval = setInterval(() => {
       console.log("Interval running");
-
-      setAppState((prev) => ({ ...prev, count: prev.count + 1 }));
+      
+      // Update separated state: count
+      setCount((prev) => prev + 1);
     }, 1000);
     
     // FIX: Cleanup function required for setInterval
@@ -57,22 +61,24 @@ const handlePress = useCallback(() => {
   const fetchData = useCallback(async () => {
     console.log("Fetching data...");
 
-    setAppState((prev) => ({ ...prev, isLoading: true }));
+    // Update separated state: isLoading
+    setIsLoading(true);
 
     try {
       // Simulating API call
       await new Promise((resolve) => setTimeout(resolve, 2000));
 
-      const newUser = { id: Math.random(), name: "User " + Math.random() };
-      setAppState((prev) => ({
-        ...prev,
-        users: [...prev.users, newUser],
-        isLoading: false,
-      }));
+      // Use the separated 'name' state
+      const newUser: User = { id: Math.random(), name: name, email: email };
+      
+      // Update separated state: users and isLoading
+      setUsers((prev) => [...prev, newUser]);
+      setIsLoading(false);
+
     } catch (e: any) {
       console.log(e);
     }
-  }, [appState.users.length]);
+  }, []); // Dependency on stable functions AND the new separated states
   
 
   // we removed fetchData from here to avoid recreating on each render and user input
@@ -90,8 +96,6 @@ const handlePress = useCallback(() => {
     
     callFetchData();
 
-    // No cleanup logic is necessary for a fire-and-forget initial fetch,
-    // assuming AbortController is not used (per previous requests).
 }, [fetchData]);
 
 // Using useMemo for the expensive calculation (runs only once)
@@ -109,6 +113,7 @@ const handleAddUser = useCallback(() => {
     fetchData();  // Handles fetching new user/loading state
     setAddButtonClickCount(prev => prev + 1);
     setEmail(""); // Clear input
+    setName(""); // Clear name input
 }, [handlePress, fetchData]); // Dependency on stable functions
 
   return (
@@ -124,9 +129,10 @@ const handleAddUser = useCallback(() => {
             placeholder="Enter name"
             onChangeText={(text) => {
               console.log("Name input:", text);
-              // we always should avoid direct state mutation, thats leading to skipped re-renders.
-              setAppState((prev) => ({ ...prev, name: text }));
+              // Update separated state: name
+              setName(text);
             }}
+            value={name}
           />
         </View>
 
@@ -140,49 +146,57 @@ const handleAddUser = useCallback(() => {
           />
         </View>
 
-        <TouchableOpacity
+       <TouchableOpacity
           style={appStyles.buttonPrimary}
           onPress={handleAddUser}
+          disabled={isLoading} 
         >
-          <Text style={appStyles.buttonText}>Add User</Text>
+          {/* Conditional rendering for ActivityIndicator */}
+          {isLoading ? (
+            <ActivityIndicator color="#fff" />
+          ) : (
+            <Text style={appStyles.buttonText}>Add User</Text>
+          )}
         </TouchableOpacity>
 
         <View style={appStyles.counterContainer}>
           <Text style={appStyles.counterText}>
-            Count: {appState.count} | Add Button Clicks: {addButtonClickCount} |
+            {/* Use separated state: count */}
+            Count: {count} | Add Button Clicks: {addButtonClickCount} |
             Global: {globalCounter}
           </Text>
           <Text style={appStyles.expensiveCalcText}>
             Expensive calc: {expensiveCalc.toFixed(2)}
           </Text>
         </View>
-        {/* users already shown using FlatList no need to map again */}
-         {appState.users.length > 0 ? (
+        
+         {/* Use separated state: users */}
+         {users.length > 0 ? (
           <TouchableOpacity
             style={appStyles.buttonSecondary}
             onPress={() => {
               console.log("Clearing users");
-              setAppState((prev) => ({ ...prev, users: [] }));
+              // Update separated state: users
+              setUsers([]);
             }}
           >
             <Text style={appStyles.buttonText}>Clear All</Text>
           </TouchableOpacity>
         ) : null}
         <FlatList
-          data={appState.users}
+          // Use separated state: users
+          data={users}
           keyExtractor={(item) => item.id.toString()}
           renderItem={({ item }: { item: User }) => (
             <UserListItem user={item} />
           )}
         />
 
-       
-
         <View style={appStyles.footerContainer}>
           <View>
             <View>
               <Text style={appStyles.footerText}>
-                This component is full of bad practices for interview purposes
+                This component is now using recommended separate state variables for better performance!
               </Text>
             </View>
           </View>
