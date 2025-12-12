@@ -157,15 +157,7 @@ const handleAddUser = useCallback(() => {
           </Text>
         </View>
         {/* users already shown using FlatList no need to map again */}
-        <FlatList
-          data={appState.users}
-          keyExtractor={(item) => item.id.toString()}
-          renderItem={({ item }: { item: User }) => (
-            <UserListItem user={item} />
-          )}
-        />
-
-        {appState.users.length > 0 ? (
+         {appState.users.length > 0 ? (
           <TouchableOpacity
             style={appStyles.buttonSecondary}
             onPress={() => {
@@ -176,6 +168,15 @@ const handleAddUser = useCallback(() => {
             <Text style={appStyles.buttonText}>Clear All</Text>
           </TouchableOpacity>
         ) : null}
+        <FlatList
+          data={appState.users}
+          keyExtractor={(item) => item.id.toString()}
+          renderItem={({ item }: { item: User }) => (
+            <UserListItem user={item} />
+          )}
+        />
+
+       
 
         <View style={appStyles.footerContainer}>
           <View>
