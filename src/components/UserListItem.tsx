@@ -17,6 +17,7 @@ const UserListItem: React.FC<UserListItemProps> = memo(({ user }) => {
   return (
     <View style={styles.container}>
       <Text style={styles.nameText}>{user.name}</Text>
+      <Text style={styles.nameText}>{user.email}</Text>
       <Text style={styles.idText}>ID: {user.id}</Text>
     </View>
   );
