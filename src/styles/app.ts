@@ -4,7 +4,7 @@ import { StyleSheet } from 'react-native';
 
 export const appStyles = StyleSheet.create({
   // Global Container Styles
-  scrollContainer: {
+  container: {
     flex: 1,
     padding: 20,
     backgroundColor: '#fff',

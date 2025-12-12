@@ -108,7 +108,7 @@ const handleAddUser = useCallback(async () => {
 }, [handlePress, fetchData]); // Dependency on stable functions
 
   return (
-    <ScrollView style={appStyles.scrollContainer}>
+    <View style={appStyles.container}>
       <StatusBar style="auto" />
       <View style={appStyles.profileContainer}>
         <Text style={appStyles.headerText}>User Profile Manager</Text>
@@ -193,6 +193,6 @@ const handleAddUser = useCallback(async () => {
           </View>
         </View>
       </View>
-    </ScrollView>
+    </View>
   );
 }
