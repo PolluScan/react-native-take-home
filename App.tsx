@@ -78,7 +78,7 @@ export default function App() {
     } catch (e: any) {
       console.log(e);
     }
-  }, []); // Dependency on stable functions AND the new separated states
+  }, [name, email]); // Dependency on stable functions AND the new separated states
   
 
   // we removed fetchData from here to avoid recreating on each render and user input
@@ -87,16 +87,7 @@ export default function App() {
     setEmail(value);
   },[]);
 
-  // Add useEffect to call fetchData once on mount
-  useEffect(() => {
-    // We define an inner async function to manage the call
-    const callFetchData = async () => {
-        await fetchData();
-    };
-    
-    callFetchData();
 
-}, [fetchData]);
 
 // Using useMemo for the expensive calculation (runs only once)
 const expensiveCalc = useMemo(() => {
@@ -107,10 +98,10 @@ const expensiveCalc = useMemo(() => {
     return result;
 }, []); // Empty dependency array: memoized value
 
-const handleAddUser = useCallback(() => {
+const handleAddUser = useCallback(async () => {
     console.log("Add user clicked");
     handlePress(); // Handles count/global state/setTimeout
-    fetchData();  // Handles fetching new user/loading state
+    await fetchData();  // Handles fetching new user/loading state
     setAddButtonClickCount(prev => prev + 1);
     setEmail(""); // Clear input
     setName(""); // Clear name input
