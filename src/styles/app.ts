@@ -102,10 +102,6 @@ export const appStyles = StyleSheet.create({
     // 1. Padding: Creates space around the entire scrollable content (Form + List)
     paddingHorizontal: 20,
 
-    // 2. Minimum Height: Ensures content fills at least the screen height
-    //    even if the list is empty (keeps the background style consistent)
-    //minHeight: "30%",
-
     // 3. Background/Color: Sets the background color for the page body
     backgroundColor: "#f5f5f5",
   },
