@@ -11,6 +11,7 @@ import {
 import { User } from "./src/types"; 
 import { appStyles } from "./src/styles/app";
 import UserListItem from "./src/components/UserListItem";
+import CounterDisplay from "./src/components/CounterDisplay";
 // --- MOCK DATA DEFINITION ---
 const MOCK_USERS: User[] = [
   { id: 1, name: "Alice Johnson", email: "alice.j@mock.com" },
@@ -28,43 +29,16 @@ export default function App() {
   // 1. Separate State Variables (REPLACEMENT FOR appState)
   const [name, setName] = useState<string>("");
   const [users, setUsers] = useState<User[]>(MOCK_USERS);
-  const [count, setCount] = useState<number>(0);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   
   // Existing separate states
   const [email, setEmail] = useState<string>("");
   const [addButtonClickCount, setAddButtonClickCount] = useState<number>(0);
-  const [globalCounter, setGlobalCounter] = useState<number>(0);
 
   console.log("Component rendering");
   // Updated console logs to show separated states
-  console.log("Current data:", { name, email, users, count, isLoading });
+  console.log("Current data:", { name, email, users, isLoading });
 
-
-  const handlePress = useCallback(() => {
-    console.log("Button pressed");
-    
-    // Update separated state: count
-    setCount((prev) => prev + 1);
-    setGlobalCounter((prev) => prev + 1);
-    
-    // The commented setTimeout logic is now simplified and removed from here
-    // as it was only updating appState.name which is now setName
-  }, []);
-
-
-  // FIX: Add cleanup to the interval subscription
-  useEffect(() => {
-    const interval = setInterval(() => {
-      console.log("Interval running");
-      
-      // Update separated state: count
-      setCount((prev) => prev + 1);
-    }, 1000);
-    
-    // FIX: Cleanup function required for setInterval
-    return () => clearInterval(interval); 
-  }, []);
 
   // using useCallback to memoize fetchData function
   const fetchData = useCallback(async () => {
@@ -109,12 +83,11 @@ const expensiveCalc = useMemo(() => {
 
 const handleAddUser = useCallback(async () => {
     console.log("Add user clicked");
-    handlePress(); // Handles count/global state/setTimeout
     await fetchData();  // Handles fetching new user/loading state
     setAddButtonClickCount(prev => prev + 1);
     setEmail(""); // Clear input
     setName(""); // Clear name input
-}, [handlePress, fetchData]); // Dependency on stable functions
+}, [ fetchData]); // Dependency on stable functions
 
   return (
     <View style={appStyles.container}>
@@ -159,16 +132,7 @@ const handleAddUser = useCallback(async () => {
           )}
         </TouchableOpacity>
 
-        <View style={appStyles.counterContainer}>
-          <Text style={appStyles.counterText}>
-            {/* Use separated state: count */}
-            Count: {count} | Add Button Clicks: {addButtonClickCount} |
-            Global: {globalCounter}
-          </Text>
-          <Text style={appStyles.expensiveCalcText}>
-            Expensive calc: {expensiveCalc.toFixed(2)}
-          </Text>
-        </View>
+        <CounterDisplay expensiveCalc={expensiveCalc} />
         
          {/* Use separated state: users */}
          {users.length > 0 ? (
