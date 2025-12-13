@@ -5,20 +5,29 @@ import {
   View,
   TextInput,
   TouchableOpacity,
-  ScrollView,
   FlatList,
   ActivityIndicator,
 } from "react-native";
-// Assuming AppState is defined as the combination of all properties
-// We will only need User type here now
 import { User } from "./src/types"; 
 import { appStyles } from "./src/styles/app";
 import UserListItem from "./src/components/UserListItem";
-
+// --- MOCK DATA DEFINITION ---
+const MOCK_USERS: User[] = [
+  { id: 1, name: "Alice Johnson", email: "alice.j@mock.com" },
+  { id: 2, name: "Bob Smith", email: "bob.s@mock.com" },
+  { id: 3, name: "Charlie Brown", email: "charlie.b@mock.com" },
+  { id: 4, name: "Dana Scully", email: "dana.s@mock.com" },
+  { id: 5, name: "Fox Mulder", email: "fox.m@mock.com" },
+  { id: 6, name: "Gillian Anderson", email: "gillian.a@mock.com" },
+  { id: 7, name: "David Duchovny", email: "david.d@mock.com" },
+  { id: 8, name: "Skinner Walter", email: "skinner.w@mock.com" },
+  { id: 9, name: "The Lone Gunmen", email: "loney.g@mock.com" },
+  { id: 10, name: "Deep Throat", email: "deep.t@mock.com" },
+];
 export default function App() {
   // 1. Separate State Variables (REPLACEMENT FOR appState)
   const [name, setName] = useState<string>("");
-  const [users, setUsers] = useState<User[]>([]);
+  const [users, setUsers] = useState<User[]>(MOCK_USERS);
   const [count, setCount] = useState<number>(0);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   
@@ -178,6 +187,8 @@ const handleAddUser = useCallback(async () => {
           // Use separated state: users
           data={users}
           keyExtractor={(item) => item.id.toString()}
+          contentContainerStyle={appStyles.flatListContentContainer} // Ensures FlatList fills available space
+          style={appStyles.flatListContainer} // Ensures FlatList fills available space
           renderItem={({ item }: { item: User }) => (
             <UserListItem user={item} />
           )}
@@ -187,7 +198,7 @@ const handleAddUser = useCallback(async () => {
           <View>
             <View>
               <Text style={appStyles.footerText}>
-                This component is now using recommended separate state variables for better performance!
+                This component is full of bad practices for interview purposes
               </Text>
             </View>
           </View>
